@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AZT-NO Dashboard | Adaptive Zero-Trust Observer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #00f2fe;
+            --secondary: #4facfe;
+            --bg: #0b0e14;
+            --glass: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --text: #e0e0e0;
+            --danger: #ff4b2b;
+            --warning: #ffb703;
+            --success: #00e676;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #0b0e14 0%, #1a1f2c 100%);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+        }
+
+        h1 {
+            margin: 0;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-size: 24px;
+            letter-spacing: 1px;
+        }
+
+        .status-badge {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            background: var(--success);
+            color: #000;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            margin-top: 0;
+            font-size: 18px;
+            margin-bottom: 20px;
+            color: var(--secondary);
+            border-bottom: 1px solid var(--glass-border);
+            padding-bottom: 10px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid var(--glass-border);
+        }
+
+        th {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #888;
+        }
+
+        .alert-item {
+            padding: 12px;
+            border-left: 4px solid var(--danger);
+            background: rgba(255, 75, 43, 0.1);
+            margin-bottom: 10px;
+            border-radius: 4px;
+        }
+
+        .alert-ip { font-weight: bold; color: var(--danger); }
+        .alert-time { font-size: 12px; color: #888; float: right; }
+
+        .trust-score {
+            font-weight: bold;
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .trust-high { color: var(--success); }
+        .trust-med { color: var(--warning); }
+        .trust-low { color: var(--danger); }
+
+        canvas {
+            max-height: 300px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>AZT-NO : Adaptive Zero-Trust Network Observer</h1>
+            <div class="status-badge">System Live</div>
+        </header>
+
+        <div class="grid">
+            <div class="left-col">
+                <div class="card">
+                    <h2>Live Network Traffic Flows</h2>
+                    <div style="overflow-x: auto;">
+                        <table id="statsTable">
+                            <thead>
+                                <tr>
+                                    <th>Source IP</th>
+                                    <th>Destination IP</th>
+                                    <th>PPS</th>
+                                    <th>Avg Size</th>
+                                    <th>Anomalous</th>
+                                    <th>Trust Score</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- Data injected here -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Traffic Metrics (PPS)</h2>
+                    <canvas id="ppsChart"></canvas>
+                </div>
+            </div>
+
+            <div class="right-col">
+                <div class="card">
+                    <h2>Security Alerts & Responses</h2>
+                    <div id="alertsContainer">
+                        <!-- Alerts injected here -->
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2>Device Trust Overview</h2>
+                    <canvas id="trustChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ppsCtx = document.getElementById('ppsChart').getContext('2d');
+        const trustCtx = document.getElementById('trustChart').getContext('2d');
+
+        const ppsChart = new Chart(ppsCtx, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [{
+                    label: 'Aggregate PPS',
+                    data: [],
+                    borderColor: '#00f2fe',
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(0, 242, 254, 0.1)'
+                }]
+            },
+            options: {
+                responsive: true,
+                scales: {
+                    y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.05)' } },
+                    x: { grid: { display : false } }
+                }
+            }
+        });
+
+        const trustChart = new Chart(trustCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Trusted', 'Suspicious', 'Blocked'],
+                datasets: [{
+                    data: [0, 0, 0],
+                    backgroundColor: ['#00e676', '#ffb703', '#ff4b2b'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+
+        function updateUI(data) {
+            // Update Table
+            const tbody = document.querySelector('#statsTable tbody');
+            tbody.innerHTML = '';
+            
+            let totalPPS = 0;
+            let statusCounts = { Trusted: 0, Suspicious: 0, "Untrusted/Blocked": 0 };
+
+            data.stats.forEach(flow => {
+                totalPPS += flow.pps;
+                const tr = document.createElement('tr');
+                const trustClass = flow.trust_score > 0.8 ? 'trust-high' : (flow.trust_score > 0.4 ? 'trust-med' : 'trust-low');
+                
+                tr.innerHTML = `
+                    <td>${flow.src_ip}</td>
+                    <td>${flow.dst_ip}</td>
+                    <td>${flow.pps.toFixed(2)}</td>
+                    <td>${flow.avg_packet_size.toFixed(0)}B</td>
+                    <td>${flow.is_anomalous ? '⚠️ YES' : 'NO'}</td>
+                    <td><span class="trust-score ${trustClass}">${(flow.trust_score * 100).toFixed(0)}%</span></td>
+                    <td>${flow.status}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Update Alerts
+            const alertsContainer = document.getElementById('alertsContainer');
+            alertsContainer.innerHTML = '';
+            data.alerts.forEach(alert => {
+                const div = document.createElement('div');
+                div.className = 'alert-item';
+                div.innerHTML = `
+                    <span class="alert-time">${alert.timestamp}</span>
+                    <div class="alert-ip">${alert.ip}</div>
+                    <div><strong>${alert.action}:</strong> ${alert.reason}</div>
+                `;
+                alertsContainer.appendChild(div);
+            });
+
+            // Update Charts
+            const now = new Date().toLocaleTimeString();
+            ppsChart.data.labels.push(now);
+            ppsChart.data.datasets[0].data.push(totalPPS);
+            if (ppsChart.data.labels.length > 20) {
+                ppsChart.data.labels.shift();
+                ppsChart.data.datasets[0].data.shift();
+            }
+            ppsChart.update();
+
+            // Aggregate Trust Statuses
+            Object.values(data.trust_scores).forEach(info => {
+                if (statusCounts[info.status] !== undefined) statusCounts[info.status]++;
+            });
+            trustChart.data.datasets[0].data = [statusCounts.Trusted, statusCounts.Suspicious, statusCounts["Untrusted/Blocked"]];
+            trustChart.update();
+        }
+
+        // Connect WebSocket
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+
+        ws.onmessage = (event) => {
+            const data = JSON.parse(event.data);
+            updateUI(data);
+        };
+
+        ws.onopen = () => console.log("Connected to AZT-NO Engine");
+        ws.onclose = () => console.log("Disconnected from AZT-NO Engine");
+    </script>
+</body>
+</html>
